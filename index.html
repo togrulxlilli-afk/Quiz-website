@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz Application</title>
+<style>
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Arial, sans-serif;
+        background: #f0f2f5;
+        color: #1f2937;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 24px;
+    }
+    .container {
+        width: 100%;
+        max-width: 760px;
+        background: white;
+        padding: 32px;
+        border-radius: 16px;
+        box-shadow: 0 8px 28px rgba(0,0,0,0.08);
+        text-align: center;
+    }
+    h1 { color: #2563eb; margin-top: 0; }
+    h2 { margin-top: 12px; }
+    p { line-height: 1.5; }
+    .hidden { display: none; }
+    .button-grid {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 20px;
+    }
+    button {
+        background: #2563eb;
+        color: white;
+        border: 0;
+        border-radius: 8px;
+        padding: 12px 20px;
+        font-size: 16px;
+        cursor: pointer;
+        margin: 4px;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    input {
+        width: min(100%, 340px);
+        padding: 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 16px;
+        margin-top: 12px;
+    }
+    .answer {
+        display: block;
+        width: 100%;
+        max-width: 560px;
+        margin: 10px auto;
+        text-align: left;
+        background: #e8efff;
+        color: #1e3a8a;
+        border: 2px solid transparent;
+    }
+    .answer:hover { background: #dbe7ff; }
+    .answer.selected { border-color: #2563eb; background: #dbeafe; }
+    .answer.correct { background: #dcfce7; border-color: #16a34a; color: #166534; }
+    .answer.incorrect { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
+    #questionText { margin: 24px 0; font-size: 21px; }
+    #progress { color: #64748b; font-weight: bold; }
+    #feedback { min-height: 26px; font-weight: bold; }
+    .review-item {
+        text-align: left;
+        background: #f8fafc;
+        border-radius: 8px;
+        padding: 12px;
+        margin: 10px 0;
+    }
+    .small { color: #64748b; font-size: 14px; }
+</style>
+</head>
+<body>
+<main class="container">
+    <h1>Quiz Application</h1>
+    <p id="welcome">Welcome to our quiz website!</p>
+
+    <section id="startScreen">
+        <p>Enter your name to begin.</p>
+        <input id="playerName" type="text" placeholder="Your name">
+        <div><button onclick="startQuiz()">Start Quiz</button></div>
+        <p id="startError" class="small"></p>
+    </section>
+
+    <section id="topicScreen" class="hidden">
+        <h2>Select a Topic</h2>
+        <div class="button-grid" id="topicButtons"></div>
+    </section>
+
+    <section id="difficultyScreen" class="hidden">
+        <h2>Select Difficulty</h2>
+        <div class="button-grid">
+            <button onclick="selectDifficulty('Easy')">Easy</button>
+            <button onclick="selectDifficulty('Medium')">Medium</button>
+            <button onclick="selectDifficulty('Hard')">Hard</button>
+        </div>
+    </section>
+
+    <section id="quizScreen" class="hidden">
+        <p id="quizInfo" class="small"></p>
+        <p id="progress"></p>
+        <h2 id="questionText"></h2>
+        <div id="answerButtons"></div>
+        <p id="feedback"></p>
+        <button id="nextButton" onclick="nextQuestion()" disabled>Next</button>
+    </section>
+
+    <section id="resultScreen" class="hidden">
+        <h2>Quiz Completed!</h2>
+        <p id="resultName"></p>
+        <p id="score"></p>
+        <p id="correctCount"></p>
+        <p id="percentage"></p>
+        <h3>Incorrect Answers</h3>
+        <div id="review"></div>
+        <button onclick="playAgain()">Play Again</button>
+    </section>
+</main>
+
+<script>
+const quizData = {
+    "Math": {
+        "Easy": [
+            ["What is 5*6?", ["25", "11", "30", "36"], "c"],
+            ["What is 20/5?", ["4", "100", "5", "0"], "a"],
+            ["What is 12*8?", ["86", "96", "88", "104"], "b"],
+            ["What is 50-5*4?", ["180", "45", "30", "20"], "c"],
+            ["What is 3/8+2/8?", ["5/8", "5/16", "6/8", "7/8"], "a"],
+            ["Which fraction is equivalent to 3/4?", ["9/12", "5/4", "2/4", "6/12"], "a"],
+            ["What is 1/3 of 27?", ["3", "81", "30", "9"], "d"],
+            ["What is 10% of 150?", ["1500", "15", "50", "30"], "b"],
+            ["What is 50% of 84?", ["40", "42", "44", "21"], "b"],
+            ["What is x if 2*x+7=15?", ["8", "2", "7", "4"], "d"]
+        ],
+        "Medium": [
+            ["A number increased by 20% becomes 60. What was the original number?", ["40", "45", "50", "55"], "c"],
+            ["If 3*x-5=16, what is 2*x+1?", ["7", "15", "8", "14"], "b"],
+            ["A rectangle has perimeter 30 cm and length 9 cm. What is its width?", ["5", "6", "8", "21"], "b"],
+            ["The ratio of boys to girls is 3:2 in a class of 25. How many boys are there?", ["5", "10", "20", "15"], "d"],
+            ["If 3x-7=2*(x+4), what is x?", ["10", "7", "15", "11"], "c"],
+            ["In triangle ABC, angle A is 45 degrees and angle B is twice angle C. What is angle B?", ["90", "45", "50", "60"], "a"],
+            ["A fair six-sided die is rolled twice. Probability of an even number first and a number greater than 4 second?", ["1/6", "2/36", "5/6", "1/2"], "a"]
+        ],
+        "Hard": [
+            ["If x + 1/x = 5, what is x^2 + 1/x^2?", ["25", "16", "24", "23"], "d"],
+            ["What is the exponent of the highest power of 20 that divides 100! (100 factorial)?", ["25", "5", "24", "20"], "c"],
+            ["In how many ways can a convex regular octagon be divided into triangles using non-intersecting internal diagonals?", ["132", "42", "1430", "429"], "a"],
+            ["What is the derivative of f(x)=x^3+5*x^2-7*x+4?", ["3*x^2+10*x-7", "3*x+10-7", "x^2+5*x-7", "3*x^2+5*x-7"], "a"],
+            ["What is the sum of the first 20 positive integers?", ["200", "190", "210", "220"], "c"]
+        ]
+    },
+    "Computer Science": {
+        "Easy": [
+            ["Which of these is an input device?", ["Monitor", "Keyboard", "Printer", "Speaker"], "b"],
+            ["Which language is used to create web pages?", ["HTML", "C++", "Python", "SQL"], "a"],
+            ["What is the binary representation of decimal 5?", ["100", "110", "101", "111"], "c"],
+            ["Which of these is an operating system?", ["Google", "Windows", "Intel", "NVIDIA"], "b"],
+            ["What does RAM store?", ["Temporary data", "Printed documents", "Permanent files only", "Internet addresses"], "a"],
+            ["How many bits are in one byte?", ["4", "16", "1", "8"], "d"],
+            ["What is the main function of a web browser?", ["Edit photos", "Play offline games", "Create documents", "Access websites"], "d"],
+            ["Which of these is a programming language?", ["Python", "Windows", "Opera", "Linux"], "a"],
+            ["Which device is commonly used to connect to Wi-Fi?", ["RAM", "Router", "Printer", "HDD"], "b"],
+            ["What does USB stand for?", ["User Software Base", "United System Board", "Universal Serial Bus", "Universal Storage Box"], "c"]
+        ],
+        "Medium": [
+            ["Which number system uses only 0 and 1?", ["Decimal", "Binary", "Octal", "Hexadecimal"], "b"],
+            ["What is the main function of an operating system?", ["Manage computer hardware and software", "Create websites", "Edit videos", "Design games"], "a"],
+            ["How many bytes are in 1 kilobyte using the common binary convention?", ["512", "1024", "256", "2048"], "b"],
+            ["Which of these is an example of cloud storage?", ["RAM", "Google Drive", "CPU", "Keyboard"], "b"],
+            ["What does CPU stand for?", ["Computer Personal Unit", "Central Processing Unit", "Control Program Utility", "Central Power User"], "b"],
+            ["What is the decimal value of binary number 1010?", ["8", "9", "10", "12"], "c"],
+            ["Which device can be used for both input and output?", ["Keyboard", "Monitor", "Touchscreen", "Printer"], "c"]
+        ],
+        "Hard": [
+            ["What is the time complexity of binary search?", ["O(n)", "O(n^2)", "O(log n)", "O(1)"], "c"],
+            ["What is the decimal value of hexadecimal number A?", ["8", "10", "16", "12"], "b"],
+            ["Which data structure follows the LIFO principle?", ["Queue", "Array", "Stack", "Tree"], "c"],
+            ["What is the result of binary addition 101 + 11?", ["1000", "111", "110", "112"], "a"],
+            ["Which algorithm finds the shortest path in a weighted graph with non-negative edge weights?", ["DFS", "Binary Search", "Linear Search", "Dijkstra's Algorithm"], "d"]
+        ]
+    },
+    "Biology": {
+        "Easy": [
+            ["What is the basic unit of life?", ["Tissue", "Cell", "Organ", "Bone"], "b"],
+            ["Which organ pumps blood throughout the human body?", ["Brain", "Lungs", "Heart", "Stomach"], "c"],
+            ["Which gas do plants absorb during photosynthesis?", ["Oxygen", "Nitrogen", "Hydrogen", "Carbon Dioxide"], "d"],
+            ["Which part of a plant absorbs water from the soil?", ["Flower", "Root", "Leaf", "Stem"], "b"],
+            ["How many legs does an insect have?", ["4", "6", "8", "10"], "b"],
+            ["Which organ is responsible for thinking and controlling the body?", ["Heart", "Liver", "Brain", "Kidney"], "c"],
+            ["What is the largest organ in the human body?", ["Heart", "Skin", "Liver", "Brain"], "b"],
+            ["Which of these animals is a mammal?", ["Shark", "Frog", "Dolphin", "Crocodile"], "c"],
+            ["What do bees collect from flowers?", ["Sand", "Nectar", "Water only", "Leaves"], "b"],
+            ["Which vitamin can the human body produce with the help of sunlight?", ["Vitamin A", "Vitamin B12", "Vitamin C", "Vitamin D"], "d"]
+        ],
+        "Medium": [
+            ["Which part of the cell contains genetic material (DNA)?", ["Cytoplasm", "Nucleus", "Cell membrane", "Ribosome"], "b"],
+            ["What is the main function of red blood cells?", ["Fight infections", "Digest food", "Carry oxygen", "Produce hormones"], "c"],
+            ["Which organelle is responsible for photosynthesis in plant cells?", ["Mitochondrion", "Nucleus", "Chloroplast", "Ribosome"], "c"],
+            ["What is the basic unit of heredity?", ["Tissue", "Gene", "Organ", "Protein"], "b"],
+            ["Which part of the human body produces insulin?", ["Liver", "Pancreas", "Kidney", "Stomach"], "b"],
+            ["What is the main function of mitochondria?", ["Store genetic information", "Produce energy for the cell", "Control cell division", "Protect the cell"], "b"],
+            ["Which process allows plants to lose water vapor through their leaves?", ["Respiration", "Germination", "Transpiration", "Pollination"], "c"]
+        ],
+        "Hard": [
+            ["Which molecule carries genetic information in living organisms?", ["Protein", "DNA", "Glucose", "Lipid"], "b"],
+            ["Which process produces two genetically identical daughter cells?", ["Meiosis", "Fertilization", "Mitosis", "Mutation"], "c"],
+            ["Which organelle modifies and packages proteins?", ["Golgi apparatus", "Ribosome", "Nucleus", "Chloroplast"], "a"],
+            ["What is the main function of enzymes in living organisms?", ["Store genetic information", "Speed up chemical reactions", "Produce oxygen", "Store water"], "b"],
+            ["Which blood cells are mainly responsible for fighting infections?", ["Red blood cells", "Platelets", "White blood cells", "Plasma"], "c"]
+        ]
+    },
+    "Physics": {
+        "Easy": [
+            ["What is the SI unit of force?", ["Joule", "Newton", "Watt", "Pascal"], "b"],
+            ["How is speed calculated?", ["Distance / Time", "Mass * Acceleration", "Force / Area", "Mass * Volume"], "a"],
+            ["Which instrument measures temperature?", ["Barometer", "Thermometer", "Ammeter", "Voltmeter"], "b"],
+            ["What is the approximate acceleration due to gravity on Earth?", ["5 m/s^2", "9.8 m/s^2", "20 m/s^2", "100 m/s^2"], "b"],
+            ["What is the SI unit of energy?", ["Newton", "Watt", "Joule", "Pascal"], "c"],
+            ["Which object produces its own light?", ["Moon", "Mirror", "Sun", "Planet"], "c"],
+            ["What does acceleration describe?", ["Change in velocity over time", "Distance traveled", "Object's mass", "Object's temperature"], "a"],
+            ["What is the SI unit of electric current?", ["Volt", "Ohm", "Ampere", "Watt"], "c"],
+            ["What force pulls objects toward Earth?", ["Friction", "Gravity", "Magnetism", "Tension"], "b"],
+            ["How is density calculated?", ["Mass / Volume", "Volume / Mass", "Force * Distance", "Distance / Time"], "a"]
+        ],
+        "Medium": [
+            ["What is the SI unit of pressure?", ["Joule", "Watt", "Newton", "Pascal"], "d"],
+            ["A car travels 120 km in 2 hours. What is its average speed?", ["40 km/h", "50 km/h", "70 km/h", "60 km/h"], "d"],
+            ["Which law is represented by F = ma?", ["Newton's First Law", "Law of Conservation of Energy", "Newton's Third Law", "Newton's Second Law"], "d"],
+            ["What happens to the resistance of a wire if its length increases?", ["Increases", "Decreases", "Remains the same", "Becomes zero"], "a"],
+            ["What is kinetic energy?", ["Energy due to position", "Energy due to motion", "Energy due to temperature", "Energy stored in chemical bonds"], "b"],
+            ["What does Hertz measure?", ["Force", "Frequency", "Energy", "Pressure"], "b"],
+            ["If an object's velocity doubles while its mass stays constant, what happens to its momentum?", ["Becomes half", "Remains the same", "Doubles", "Becomes four times greater"], "c"]
+        ],
+        "Hard": [
+            ["A car accelerates uniformly from 10 m/s to 30 m/s in 5 seconds. How far does it travel?", ["50 m", "75 m", "100 m", "125 m"], "c"],
+            ["A 2 kg object is lifted 15 m high. If g = 10 m/s^2, what is its potential energy?", ["150 J", "200 J", "250 J", "300 J"], "d"],
+            ["An object is thrown upward with an initial velocity of 20 m/s. If g = 10 m/s^2, what is its maximum height?", ["10 m", "15 m", "20 m", "40 m"], "c"],
+            ["A 5 kg object starts from rest. A 20 N force acts on it for 4 seconds. What is its final velocity?", ["4 m/s", "8 m/s", "12 m/s", "16 m/s"], "d"],
+            ["A 2 kg object moving at 6 m/s collides with a stationary 4 kg object. They stick together. What is their final velocity?", ["1 m/s", "2 m/s", "3 m/s", "4 m/s"], "b"]
+        ]
+    },
+    "Sports": {
+        "Easy": [
+            ["Which country won the FIFA World Cup in 2022?", ["France", "Argentina", "Brazil", "Germany"], "b"],
+            ["How many players does one football team have on the field?", ["9", "10", "11", "12"], "c"],
+            ["Wimbledon is a famous tournament in which sport?", ["Football", "Tennis", "Basketball", "Volleyball"], "b"],
+            ["How many players from one team are on a basketball court?", ["4", "5", "6", "7"], "b"],
+            ["In which country is sumo wrestling especially famous?", ["China", "Japan", "Brazil", "Spain"], "b"],
+            ["How many rings are there in the Olympic symbol?", ["4", "5", "6", "7"], "b"],
+            ["Which sport uses a racket and a shuttlecock?", ["Tennis", "Badminton", "Football", "Baseball"], "b"],
+            ["In which country did judo originate?", ["China", "Korea", "Japan", "India"], "c"],
+            ["Which sport is played with a bat and a ball?", ["Cricket", "Swimming", "Boxing", "Running"], "a"],
+            ["How long is a standard football match, excluding added time?", ["60 minutes", "80 minutes", "90 minutes", "100 minutes"], "c"]
+        ],
+        "Medium": [
+            ["How long is extra time in a standard football match?", ["15 minutes", "20 minutes", "30 minutes", "40 minutes"], "c"],
+            ["How many points is a successful three-point shot worth in basketball?", ["1", "2", "3", "4"], "c"],
+            ["Which swimmer won eight gold medals at the 2008 Olympic Games?", ["Michael Phelps", "Usain Bolt", "Lionel Messi", "Cristiano Ronaldo"], "a"],
+            ["How many sets must a player win to win a men's singles Grand Slam match?", ["1", "2", "3", "4"], "c"],
+            ["Which country hosted the 2016 Summer Olympics?", ["China", "Brazil", "Japan", "Greece"], "b"],
+            ["What is the maximum score possible with three darts?", ["100", "120", "150", "180"], "d"],
+            ["Which football position is responsible for protecting the goal?", ["Striker", "Midfielder", "Goalkeeper", "Defender"], "c"]
+        ],
+        "Hard": [
+            ["Who holds the men's 100-meter world record?", ["Usain Bolt", "Tyson Gay", "Yohan Blake", "Justin Gatlin"], "a"],
+            ["Which country has won the most FIFA World Cup titles?", ["Germany", "Argentina", "Italy", "Brazil"], "d"],
+            ["How many points is a successful basketball free throw worth?", ["1", "2", "3", "4"], "a"],
+            ["In which year were the first modern Olympic Games held?", ["1888", "1896", "1900", "1904"], "b"],
+            ["Who holds the record for the most men's singles Grand Slam titles?", ["Roger Federer", "Rafael Nadal", "Novak Djokovic", "Andy Murray"], "c"]
+        ]
+    }
+};
+
+const topics = Object.keys(quizData);
+let playerName = "";
+let selectedTopic = "";
+let selectedDifficulty = "";
+let questions = [];
+let currentQuestion = 0;
+let score = 0;
+let correctAnswers = 0;
+let wrongAnswers = [];
+let selectedAnswer = null;
+
+function showScreen(screenId) {
+    ["startScreen", "topicScreen", "difficultyScreen", "quizScreen", "resultScreen"]
+        .forEach(id => document.getElementById(id).classList.add("hidden"));
+    document.getElementById(screenId).classList.remove("hidden");
+}
+
+function startQuiz() {
+    const nameInput = document.getElementById("playerName").value.trim();
+    if (!nameInput) {
+        document.getElementById("startError").innerText = "Please enter your name.";
+        return;
+    }
+    playerName = nameInput;
+    document.getElementById("welcome").innerText = "Good luck, " + playerName + "!";
+    const topicButtons = document.getElementById("topicButtons");
+    topicButtons.innerHTML = "";
+    topics.forEach(topic => {
+        const button = document.createElement("button");
+        button.textContent = topic;
+        button.onclick = () => selectTopic(topic);
+        topicButtons.appendChild(button);
+    });
+    showScreen("topicScreen");
+}
+
+function selectTopic(topic) {
+    selectedTopic = topic;
+    showScreen("difficultyScreen");
+}
+
+function selectDifficulty(level) {
+    selectedDifficulty = level;
+    questions = quizData[selectedTopic][selectedDifficulty];
+    currentQuestion = 0;
+    score = 0;
+    correctAnswers = 0;
+    wrongAnswers = [];
+    showScreen("quizScreen");
+    showQuestion();
+}
+
+function showQuestion() {
+    selectedAnswer = null;
+    const question = questions[currentQuestion];
+    document.getElementById("quizInfo").innerText =
+        selectedTopic + " | " + selectedDifficulty;
+    document.getElementById("progress").innerText =
+        "Question " + (currentQuestion + 1) + " of " + questions.length;
+    document.getElementById("questionText").innerText = question[0];
+    document.getElementById("feedback").innerText = "";
+    document.getElementById("nextButton").disabled = true;
+    document.getElementById("nextButton").innerText =
+        currentQuestion === questions.length - 1 ? "Finish" : "Next";
+
+    const answerButtons = document.getElementById("answerButtons");
+    answerButtons.innerHTML = "";
+    question[1].forEach((option, index) => {
+        const letter = "abcd"[index];
+        const button = document.createElement("button");
+        button.className = "answer";
+        button.textContent = letter + ") " + option;
+        button.onclick = () => chooseAnswer(letter, button);
+        answerButtons.appendChild(button);
+    });
+}
+
+function chooseAnswer(letter, button) {
+    if (selectedAnswer !== null) return;
+    selectedAnswer = letter;
+
+    const question = questions[currentQuestion];
+    const correctLetter = question[2];
+    const buttons = document.querySelectorAll(".answer");
+    buttons.forEach((item, index) => {
+        item.disabled = true;
+        const optionLetter = "abcd"[index];
+        if (optionLetter === correctLetter) item.classList.add("correct");
+        if (optionLetter === letter && letter !== correctLetter) {
+            item.classList.add("incorrect");
+        }
+    });
+
+    if (letter === correctLetter) {
+        score += 10;
+        correctAnswers++;
+        document.getElementById("feedback").innerText = "Correct!";
+        document.getElementById("feedback").style.color = "#15803d";
+    } else {
+        wrongAnswers.push({
+            question: question[0],
+            yourAnswer: question[1]["abcd".indexOf(letter)],
+            correctAnswer: question[1]["abcd".indexOf(correctLetter)]
+        });
+        document.getElementById("feedback").innerText = "Incorrect!";
+        document.getElementById("feedback").style.color = "#dc2626";
+    }
+    document.getElementById("nextButton").disabled = false;
+}
+
+function nextQuestion() {
+    if (selectedAnswer === null) return;
+    currentQuestion++;
+    if (currentQuestion < questions.length) {
+        showQuestion();
+    } else {
+        showResults();
+    }
+}
+
+function showResults() {
+    const percentage = (correctAnswers / questions.length * 100).toFixed(1);
+    document.getElementById("resultName").innerText = "Well done, " + playerName + "!";
+    document.getElementById("score").innerText = "Your score: " + score;
+    document.getElementById("correctCount").innerText =
+        "Correct: " + correctAnswers + " / " + questions.length;
+    document.getElementById("percentage").innerText = "Percentage: " + percentage + "%";
+
+    const review = document.getElementById("review");
+    review.innerHTML = "";
+    if (wrongAnswers.length === 0) {
+        review.innerText = "Excellent! You answered every question correctly.";
+    } else {
+        wrongAnswers.forEach((item, index) => {
+            const div = document.createElement("div");
+            div.className = "review-item";
+            const q = document.createElement("p");
+            q.textContent = (index + 1) + ". " + item.question;
+            const your = document.createElement("p");
+            your.textContent = "Your answer: " + item.yourAnswer;
+            const correct = document.createElement("p");
+            correct.textContent = "Correct answer: " + item.correctAnswer;
+            div.append(q, your, correct);
+            review.appendChild(div);
+        });
+    }
+    showScreen("resultScreen");
+}
+
+function playAgain() {
+    document.getElementById("playerName").value = playerName;
+    document.getElementById("welcome").innerText = "Welcome to our quiz website!";
+    showScreen("topicScreen");
+}
+</script>
+</body>
+</html>
